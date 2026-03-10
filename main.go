@@ -18,6 +18,7 @@ const filePath = "tasks.json"
 func main() {
 	addText := flag.String("add", "", "Add a new task")
 	listAll := flag.Bool("list", false, "List all tasks")
+	deleteTask := flag.Int("delete", 0, "Delete a task by ID")
 	flag.Parse()
 
 	tasks := loadTasks()
@@ -44,6 +45,22 @@ func main() {
 				}
 				fmt.Printf("[%s] %d: %s\n", status, task.ID, task.Text)
 			}
+		}
+	} else if *deleteTask > 0 {
+		index := -1
+		for i, task := range tasks {
+			if task.ID == *deleteTask {
+				index = i
+				break
+			}
+		}
+
+		if index != -1 {
+			tasks = append(tasks[:index], tasks[index+1:]...)
+			saveTasks(tasks)
+			fmt.Printf("Deleted task with ID: %d\n", *deleteTask)
+		} else {
+			fmt.Printf("Task with ID %d not found.\n", *deleteTask)
 		}
 	} else {
 		fmt.Println("Usage:")
