@@ -19,6 +19,7 @@ func main() {
 	addText := flag.String("add", "", "Add a new task")
 	listAll := flag.Bool("list", false, "List all tasks")
 	deleteTask := flag.Int("delete", 0, "Delete a task by ID")
+	doneTask := flag.Int("done", 0, "Mark a task as done")
 	flag.Parse()
 
 	tasks := loadTasks()
@@ -41,7 +42,7 @@ func main() {
 			for _, task := range tasks {
 				status := " "
 				if task.Completed {
-					status = "[X]"
+					status = "X"
 				}
 				fmt.Printf("[%s] %d: %s\n", status, task.ID, task.Text)
 			}
@@ -62,10 +63,29 @@ func main() {
 		} else {
 			fmt.Printf("Task with ID %d not found.\n", *deleteTask)
 		}
+	} else if *doneTask > 0 {
+		index := -1
+		for i, task := range tasks {
+			if task.ID == *doneTask {
+				index = i
+				break
+			}
+		}
+		if index != -1 {
+			task := tasks[index]
+			task.Completed = true
+			tasks[index] = task
+			saveTasks(tasks)
+			fmt.Printf("Marked task with ID %d as done.\n", *doneTask)
+		} else {
+			fmt.Printf("Task with ID %d not found.\n", *deleteTask)
+		}
 	} else {
 		fmt.Println("Usage:")
 		fmt.Println("  -add \"Task description\"  Add a new task")
 		fmt.Println("  -list                     List all tasks")
+		fmt.Println("  -delete                   Delete task by ID")
+		fmt.Println("  -done                     Mark task as done by ID")
 	}
 }
 
