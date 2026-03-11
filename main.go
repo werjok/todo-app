@@ -18,22 +18,32 @@ const filePath = "tasks.json"
 func main() {
 	addText := flag.String("add", "", "Add a new task")
 	listAll := flag.Bool("list", false, "List all tasks")
-	deleteTask := flag.Int("delete", 0, "Delete a task by ID")
-	doneTask := flag.Int("done", 0, "Mark a task as done")
+	deleteTask := flag.Int("delete", -1, "Delete a task by ID")
+	doneTask := flag.Int("done", -1, "Mark a task as done")
 	flag.Parse()
 
 	tasks := loadTasks()
 
 	if *addText != "" {
+		maxID := 0
+		for _, task := range tasks {
+			if task.ID > maxID {
+				maxID = task.ID
+			}
+		}
+
 		newTask := Task{
-			ID:        len(tasks) + 1,
+			ID:        maxID + 1,
 			Text:      *addText,
 			Completed: false,
 		}
 
 		tasks = append(tasks, newTask)
-		saveTasks(tasks)
-		fmt.Printf("Added task: %s\n", *addText)
+		if err := saveTasks(tasks); err != nil {
+			fmt.Printf("Failed to save tasks: %v\n", err)
+			return
+		}
+		fmt.Printf("Added task[%d]: %s\n", newTask.ID, *addText)
 	} else if *listAll {
 		if len(tasks) == 0 {
 			fmt.Println("No tasks found.")
@@ -58,7 +68,10 @@ func main() {
 
 		if index != -1 {
 			tasks = append(tasks[:index], tasks[index+1:]...)
-			saveTasks(tasks)
+			if err := saveTasks(tasks); err != nil {
+				fmt.Printf("Failed to save tasks: %v\n", err)
+				return
+			}
 			fmt.Printf("Deleted task with ID: %d\n", *deleteTask)
 		} else {
 			fmt.Printf("Task with ID %d not found.\n", *deleteTask)
@@ -72,20 +85,23 @@ func main() {
 			}
 		}
 		if index != -1 {
-			task := tasks[index]
-			task.Completed = true
-			tasks[index] = task
-			saveTasks(tasks)
+			tasks[index].Completed = true
+			if err := saveTasks(tasks); err != nil {
+				fmt.Printf("Failed to save tasks: %v\n", err)
+				return
+			}
 			fmt.Printf("Marked task with ID %d as done.\n", *doneTask)
 		} else {
-			fmt.Printf("Task with ID %d not found.\n", *deleteTask)
+			fmt.Printf("Task with ID %d not found.\n", *doneTask)
 		}
 	} else {
 		fmt.Println("Usage:")
 		fmt.Println("  -add \"Task description\"  Add a new task")
-		fmt.Println("  -list                     List all tasks")
-		fmt.Println("  -delete                   Delete task by ID")
-		fmt.Println("  -done                     Mark task as done by ID")
+		fmt.Println("  -list                      List all tasks")
+		fmt.Println("  -delete <id>               Delete task by ID")
+		fmt.Println("  -done <id>                 Mark task as done by ID")
+		fmt.Println()
+		fmt.Println("When listing tasks, [ ] means not completed and [X] means completed.")
 	}
 }
 
@@ -109,12 +125,16 @@ func loadTasks() []Task {
 	return tasks
 }
 
-func saveTasks(tasks []Task) {
+func saveTasks(tasks []Task) error {
 	data, err := json.MarshalIndent(tasks, "", "  ")
 	if err != nil {
-		fmt.Printf("Error saving tasks: %v\n", err)
-		return
+		return err
 	}
 
-	os.WriteFile(filePath, data, 0664)
+	err = os.WriteFile(filePath, data, 0644)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
