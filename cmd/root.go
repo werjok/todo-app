@@ -1,11 +1,10 @@
 package cmd
 
 import (
-	"encoding/json"
-	"fmt"
-	"os"
+	"database/sql"
 
 	"github.com/spf13/cobra"
+	_ "modernc.org/sqlite"
 )
 
 type Task struct {
@@ -14,7 +13,7 @@ type Task struct {
 	Completed bool   `json:"completed"`
 }
 
-const filePath = "tasks.json"
+var db *sql.DB
 
 var rootCmd = &cobra.Command{
 	Use:   "todo",
@@ -22,39 +21,16 @@ var rootCmd = &cobra.Command{
 }
 
 func Execute() error {
-	return rootCmd.Execute()
-}
-
-func loadTasks() []Task {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return []Task{}
-		}
-		fmt.Printf("Error loading tasks: %v\n", err)
-		return []Task{}
-	}
-
-	var tasks []Task
-	err = json.Unmarshal(data, &tasks)
-	if err != nil {
-		fmt.Printf("Error parsing tasks: %v\n", err)
-		return []Task{}
-	}
-
-	return tasks
-}
-
-func saveTasks(tasks []Task) error {
-	data, err := json.MarshalIndent(tasks, "", "  ")
+	var err error
+	db, err = sql.Open("sqlite", "tasks.db")
 	if err != nil {
 		return err
 	}
-
-	err = os.WriteFile(filePath, data, 0644)
-	if err != nil {
+	defer db.Close()
+	statement, _ := db.Prepare("CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, done BOOLEAN)")
+	statement.Exec()
+	if err := rootCmd.Execute(); err != nil {
 		return err
 	}
-
 	return nil
 }

@@ -21,23 +21,19 @@ var deleteCmd = &cobra.Command{
 			fmt.Println("Error: ID must be a number")
 			return
 		}
-		tasks := loadTasks()
-		index := -1
-		for i, task := range tasks {
-			if task.ID == id {
-				index = i
-				break
-			}
+		res, err := db.Exec("DELETE FROM tasks WHERE id = ?", id)
+		if err != nil {
+			fmt.Println("delete query error", err)
 		}
-		if index != -1 {
-			tasks = append(tasks[:index], tasks[index+1:]...)
-			if err := saveTasks(tasks); err != nil {
-				fmt.Printf("Failed to save tasks: %v\n", err)
-				return
-			}
-			fmt.Printf("Deleted task with ID: %d\n", id)
-		} else {
+		rowsAffected, err := res.RowsAffected()
+		if err != nil {
+			fmt.Println("rowsAffected error", err)
+			return
+		}
+		if rowsAffected == 0 {
 			fmt.Printf("Task with ID %d not found.\n", id)
+		} else {
+			fmt.Printf("Deleted task with ID: %d\n", id)
 		}
 	},
 }

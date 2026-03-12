@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"database/sql"
 	"fmt"
 	"strconv"
 
@@ -21,23 +22,41 @@ var doneCmd = &cobra.Command{
 			fmt.Println("Error: ID must be a number")
 			return
 		}
-		tasks := loadTasks()
-		index := -1
-		for i, task := range tasks {
-			if task.ID == id {
-				index = i
-				break
-			}
-		}
-		if index != -1 {
-			tasks[index].Completed = true
-			if err := saveTasks(tasks); err != nil {
-				fmt.Printf("Failed to save tasks: %v\n", err)
+
+		query := "SELECT done FROM tasks WHERE id = ?"
+		var done bool
+		err = db.QueryRow(query, id).Scan(&done)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				fmt.Printf("Task with ID %d not found\n", id)
+				return
+			} else {
+				fmt.Println("query row error", err)
 				return
 			}
-			fmt.Printf("Marked task with ID %d as done.\n", id)
-		} else {
+		}
+
+		if done {
+			fmt.Printf("Task with ID %d already marked as done\n", id)
+			return
+		}
+
+		res, err := db.Exec("UPDATE tasks SET done = ? WHERE id = ?", true, id)
+		if err != nil {
+			fmt.Println("update query error", err)
+			return
+		}
+
+		rowsAffected, err := res.RowsAffected()
+		if err != nil {
+			fmt.Println("rowsAffected error", err)
+			return
+		}
+
+		if rowsAffected == 0 {
 			fmt.Printf("Task with ID %d not found.\n", id)
+		} else {
+			fmt.Printf("Marked task with ID %d as done.\n", id)
 		}
 	},
 }
